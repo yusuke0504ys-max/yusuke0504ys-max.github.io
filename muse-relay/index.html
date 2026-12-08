@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muse ハブ中継</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: -apple-system, "Hiragino Sans", sans-serif; margin: 0; padding: 24px 16px 48px; }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  p.note { opacity: .7; font-size: 14px; line-height: 1.6; }
+  .open-btn { display: block; text-align: center; padding: 18px; margin: 24px 0; font-size: 18px;
+    border-radius: 14px; background: #2563eb; color: #fff; text-decoration: none; }
+  h2 { font-size: 15px; margin: 28px 0 8px; opacity: .8; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  ul a { display: block; padding: 14px 16px; border-radius: 12px; text-decoration: none;
+    border: 1px solid rgba(128,128,128,.35); color: inherit; font-size: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Muse ハブ中継</h1>
+  <p class="note" id="status">移動先を準備しています…</p>
+  <a class="open-btn" id="openBtn" href="#" style="display:none">開く</a>
+
+  <div id="fallback" style="display:none">
+    <h2>部屋</h2>
+    <ul id="rooms"></ul>
+    <h2>Space</h2>
+    <ul id="spaces"></ul>
+    <h2>その他</h2>
+    <ul id="misc"></ul>
+  </div>
+</main>
+<script>
+  // 許可リスト（ここに無いキーは受け付けない）
+  var TARGETS = {
+    // 部屋
+    main:        { label: "メインチャット", url: "hatch://thread/c73f9ddf-c89a-4cd9-8581-0777cd81a9e4", group: "rooms" },
+    food:        { label: "食事部屋", url: "hatch://thread/41db55e0-75c7-4ee8-b782-f3a3e62218b0", group: "rooms" },
+    music:       { label: "音楽部屋", url: "hatch://thread/a250982f-7b5d-438c-8c6e-5deb7c455f23", group: "rooms" },
+    fashion:     { label: "服部屋", url: "hatch://thread/8f969391-6eda-4d51-a708-9ea43966b78c", group: "rooms" },
+    hair:        { label: "髪部屋", url: "hatch://thread/19ed5d15-8390-4027-be04-a7c315f61a5c", group: "rooms" },
+    aoi:         { label: "あおいさん部屋", url: "hatch://thread/38258814-7b62-42f1-994a-db669801885c", group: "rooms" },
+    rebeat:      { label: "リビート部屋（RE:BEAT開発 vol.2）", url: "hatch://thread/59536f3f-f8f8-4fdf-8b94-038c27a7d31d", group: "rooms" },
+    env:         { label: "環境部屋", url: "hatch://thread/2edb3784-0315-4615-a14c-d3e069d55ce0", group: "rooms" },
+    dossier:     { label: "ドシエ解体新書", url: "hatch://thread/87aeaa1a-3cef-4f29-8e5d-c4b89f6cbeab", group: "rooms" },
+    camp:        { label: "合宿計画", url: "hatch://thread/530eca2a-63e2-487f-a65f-1fb43248da40", group: "rooms" },
+    xcheck:      { label: "X投稿チェック部屋", url: "hatch://thread/26079c3e-08f1-4194-a51e-7e026433bc37", group: "rooms" },
+    personality: { label: "Museの性格について考える", url: "hatch://thread/9f9ad959-6a62-444a-abc8-7954274e2d2f", group: "rooms" },
+    // Space
+    swipe:       { label: "スワイプ承認", url: "hatch://s/suwaipucheng-ren", group: "spaces" },
+    dash:        { label: "Yusuke's Muse Dash", url: "hatch://s/yusuke-s-muse-dash", group: "spaces" },
+    price:       { label: "価格追跡アプリ", url: "hatch://s/jia-ge-zhui-ji-apuri", group: "spaces" },
+    disk:        { label: "ディスク使用量ボード", url: "hatch://s/deisukushi-yong-liang-bodo", group: "spaces" },
+    cash:        { label: "手元現金ビュー", url: "hatch://s/shou-yuan-xian-jin-biyu", group: "spaces" },
+    dj:          { label: "選曲DJリサーチ", url: "hatch://s/xuan-qu-djrisati", group: "spaces" },
+    lifemovie:   { label: "人生まとめ動画 制作フローと分担", url: "hatch://s/ren-sheng-matomedong-hua-zhi-zuo-hurotofen-dan", group: "spaces" },
+    motivation:  { label: "すごいモチベーショングラフ", url: "hatch://s/sugoimotibesiyongurahu", group: "spaces" },
+    apps:        { label: "アプリ置き場", url: "hatch://s/apurizhi-kichang", group: "spaces" },
+    records:     { label: "レコード屋", url: "hatch://s/rekodowu", group: "spaces" },
+    aiusage:     { label: "AI使用量ダッシュボード", url: "hatch://s/aishi-yong-liang-datusiyubodo", group: "spaces" },
+    videos:      { label: "動画保存庫", url: "hatch://s/dong-hua-bao-cun-ku", group: "spaces" },
+    walks:       { label: "お散歩記録", url: "hatch://s/osan-bu-ji-lu", group: "spaces" },
+    money:       { label: "Museでお金稼ぎの実態", url: "hatch://s/musedeojin-jia-ginoshi-tai", group: "spaces" },
+    // その他
+    new:         { label: "新規チャット", url: "hatch://thread/new", group: "misc" },
+    goals:       { label: "ゴール", url: "hatch://goals", group: "misc" },
+    library:     { label: "ライブラリ", url: "hatch://library", group: "misc" },
+    search:      { label: "検索", url: "hatch://search", group: "misc" }
+  };
+
+  var params = new URLSearchParams(location.search);
+  var key = params.get("to");
+  var status = document.getElementById("status");
+  var btn = document.getElementById("openBtn");
+
+  if (key && TARGETS[key]) {
+    var t = TARGETS[key];
+    status.textContent = t.label + " を開きます。自動で開かない場合は下のボタンを押してください。";
+    btn.href = t.url;
+    btn.textContent = t.label + " を開く";
+    btn.style.display = "block";
+    setTimeout(function () { location.href = t.url; }, 400);
+  } else {
+    status.textContent = "行き先を選んでください。";
+    var fb = document.getElementById("fallback");
+    fb.style.display = "block";
+    Object.keys(TARGETS).forEach(function (k) {
+      var item = TARGETS[k];
+      var li = document.createElement("li");
+      var a = document.createElement("a");
+      a.href = item.url;
+      a.textContent = item.label;
+      li.appendChild(a);
+      document.getElementById(item.group).appendChild(li);
+    });
+  }
+</script>
+</body>
+</html>
